@@ -20,7 +20,7 @@ import urllib.request
 # General Information behind the SQLite Database
 def general_info():
     db = sqlite3.connect("data/isbn_data.db")
-    cur = db.cursor
+    cur = db.cursor()
     cur.execute("SELECT name FROM sqlite_master WHERE type='table';")
     table = cur.fetchone()
     print("Table name is: " + str(table))
@@ -29,11 +29,11 @@ def general_info():
 # Allows users to search for books which do not have an Open Library ID
 def find_books():
     db = sqlite3.connect("data/isbn_data.db")
-    cur = db.cursor
+    cur = db.cursor()
     id = (None, None)
     cur.execute("SELECT * FROM data WHERE ia_books_id is ? AND ia_works_id is ?;", id)
     data = cur.fetchall()
-    print("Number of books not on Open Library are: " + len(data))
+    print("Number of books not on Open Library are: " + str(len(data)))
 
 
 if __name__ == "__main__":

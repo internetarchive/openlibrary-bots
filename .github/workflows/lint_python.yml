@@ -13,7 +13,7 @@ jobs:
     - run: ruff --output-format=github .
     - run: black --check .
 
-  mypy_and_pytest:
+  ty_and_pytest:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,10 +21,10 @@ jobs:
         with:
           python-version: 3.x
       - run: pip install --upgrade pip setuptools wheel
-      - run: pip install mypy pytest
+      - run: pip install ty pytest
       - run: pip install -r requirements.txt -r BWBCoverBot/requirements.txt -r twitter-borrowbot/requirements.txt
       - run: pip install --editable .  # https://docs.pytest.org/en/stable/goodpractices.html
       - run: pip list --outdated
-      - run: mypy --exclude "old-onix-bot" --exclude "twitter-borrowbot" --install-types --non-interactive . || true
+      - run: ty check --exclude old-onix-bot --exclude twitter-borrowbot . || true
       - run: pytest
       # - run: pytest --doctest-modules . || true
