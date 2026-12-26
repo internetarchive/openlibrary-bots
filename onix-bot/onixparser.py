@@ -21,6 +21,7 @@ import string
 import sys
 import tempfile
 import unittest
+from copy import deepcopy
 
 import olclient.common as common
 import onixcheck
@@ -29,6 +30,33 @@ from lxml import etree
 from olclient.openlibrary import OpenLibrary
 
 ol = OpenLibrary()
+
+
+class TestProductStream(unittest.TestCase):
+    def test_first_product_does_not_require_the_whole_feed(self):
+        with tempfile.TemporaryFile() as feed:
+            feed.write(b"<ONIXMessage>" + b"<Product/>" * 20000 + b"</ONIXMessage>")
+            size = feed.tell()
+            feed.seek(0)
+            products = OnixFeedParser.iter_products(feed)
+            next(products)
+            self.assertLess(feed.tell(), size)
+            self.assertEqual(sum(1 for _ in products), 19999)
+
+    def test_products_keep_their_own_metadata(self):
+        feed = io.BytesIO(
+            b"<ONIXMessage><Header><Product/></Header>"
+            b"<Product><Title><TitleText>First</TitleText></Title></Product>"
+            b"<Product><Title><TitleText>Second</TitleText></Title></Product>"
+            b"</ONIXMessage>"
+        )
+        first, second = OnixFeedParser.iter_products(feed)
+        self.assertEqual(first.title, "First")
+        self.assertEqual(second.title, "Second")
+
+    def test_empty_feed(self):
+        feed = io.BytesIO(b"<ONIXMessage/>")
+        self.assertEqual(list(OnixFeedParser.iter_products(feed)), [])
 
 
 class TestOnixParser(unittest.TestCase):
@@ -158,6 +186,22 @@ class OnixFeedParser:
         self.products = [
             OnixProductParser(product, ns) for product in self.onix.findall("Product")
         ]
+
+    @staticmethod
+    def iter_products(filename, ns=""):
+        """Yield independent products without keeping the entire feed in memory."""
+        for _, product in etree.iterparse(
+            filename, tag="Product", resolve_entities=False
+        ):
+            parent = product.getparent()
+            if parent is None or parent.getparent() is not None:
+                continue
+            # Product fields use absolute XPath, so each needs its own tree.
+            record = OnixProductParser(deepcopy(product), ns)
+            product.clear()
+            while product.getprevious() is not None:
+                del parent[0]
+            yield record
 
 
 class OnixProductParser:
@@ -481,6 +525,6 @@ if __name__ == "__main__":
         else io.BytesIO(requests.get(TestOnixParser.TEST_ONIX_FEED_URL).content)
     )
 
-    data = OnixFeedParser(onix_filename).products[0].get_json
+    data = next(OnixFeedParser.iter_products(onix_filename)).get_json
 
     unittest.main()
