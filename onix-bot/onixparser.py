@@ -54,6 +54,39 @@ class TestProductStream(unittest.TestCase):
         self.assertEqual(first.title, "First")
         self.assertEqual(second.title, "Second")
 
+    def test_internal_entity_matches_the_eager_parser(self):
+        xml = (
+            b'<!DOCTYPE ONIXMessage [<!ENTITY title "First">]>'
+            b"<ONIXMessage><Product><Title><TitleText>&title;</TitleText>"
+            b"</Title></Product></ONIXMessage>"
+        )
+        expected = OnixFeedParser(io.BytesIO(xml)).products[0]
+        actual = next(OnixFeedParser.iter_products(io.BytesIO(xml)))
+        self.assertEqual(actual.get_json, expected.get_json)
+
+    def test_first_product_checks_the_rest_of_the_document(self):
+        xml = b"<ONIXMessage><Product/>" + b" " * 100000 + b"</Wrong>"
+        with self.assertRaises(etree.XMLSyntaxError):
+            OnixFeedParser.first_product(io.BytesIO(xml))
+
+    def test_first_product_requires_a_direct_product(self):
+        with self.assertRaises(IndexError):
+            OnixFeedParser.first_product(io.BytesIO(b"<ONIXMessage/>"))
+
+    def test_first_product_preserves_incomplete_identifier_error(self):
+        xml = b"<ONIXMessage><Product><ProductIdentifier/></Product></ONIXMessage>"
+        product = OnixFeedParser.first_product(io.BytesIO(xml))
+        with self.assertRaises(IndexError):
+            _ = product.get_json
+
+    def test_first_product_does_not_borrow_a_later_title(self):
+        xml = (
+            b"<ONIXMessage><Product/>"
+            b"<Product><Title><TitleText>Second</TitleText></Title></Product>"
+            b"</ONIXMessage>"
+        )
+        self.assertEqual(OnixFeedParser.first_product(io.BytesIO(xml)).title, "")
+
     def test_empty_feed(self):
         feed = io.BytesIO(b"<ONIXMessage/>")
         self.assertEqual(list(OnixFeedParser.iter_products(feed)), [])
@@ -187,11 +220,22 @@ class OnixFeedParser:
             OnixProductParser(product, ns) for product in self.onix.findall("Product")
         ]
 
+    @classmethod
+    def first_product(cls, filename):
+        """Read through EOF so malformed XML after the first product still fails."""
+        products = cls.iter_products(filename)
+        first = next(products, None)
+        for _ in products:
+            pass
+        if first is None:
+            raise IndexError("No Product in ONIX feed")
+        return first
+
     @staticmethod
     def iter_products(filename, ns=""):
         """Yield independent products without keeping the entire feed in memory."""
         for _, product in etree.iterparse(
-            filename, tag="Product", resolve_entities=False
+            filename, tag="Product", resolve_entities="internal"
         ):
             parent = product.getparent()
             if parent is None or parent.getparent() is not None:
@@ -525,6 +569,6 @@ if __name__ == "__main__":
         else io.BytesIO(requests.get(TestOnixParser.TEST_ONIX_FEED_URL).content)
     )
 
-    data = next(OnixFeedParser.iter_products(onix_filename)).get_json
+    data = OnixFeedParser.first_product(onix_filename).get_json
 
     unittest.main()

@@ -32,8 +32,11 @@ python onixparser.py <custom-file>.xml
 
 ### Reading large files
 
-Use the iterator to process one product at a time. The existing
-`OnixFeedParser(filename).products` list still loads the whole document.
+Use the iterator to process one product at a time. Consume it to the end to
+detect malformed XML later in the file. Each product has its own XML tree,
+so a missing field stays empty even if another product supplies it.
+The existing `OnixFeedParser(filename).products` list still loads the whole
+document.
 
 ```python
 from onixparser import OnixFeedParser
