@@ -48,8 +48,8 @@ def fetch_bookcovers_amazon(isbn):
     data = r.text
     soup = BeautifulSoup(data, "lxml")
     bookcover = soup.find_all("img", {"id": "imgBlkFront"})
-    print(bookcover[0].attr["data-a-dynamic-image"])
-    image_url = bookcover[0].attr["data-a-dynamic-image"]
+    print(bookcover[0].attrs["data-a-dynamic-image"])
+    image_url = bookcover[0].attrs["data-a-dynamic-image"]
 
     return image_url
 

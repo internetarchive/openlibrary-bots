@@ -9,7 +9,7 @@ from olclient.bots import AbstractBotJob
 
 
 class CommaTheBotJob(AbstractBotJob):
-    pattern = None
+    pattern: re.Pattern[str]
 
     def __init__(self):
         super().__init__()
@@ -24,7 +24,7 @@ class CommaTheBotJob(AbstractBotJob):
 
         self.pattern = re.compile(rf"^([\w ,]+), ?({'|'.join(articles)})$")
 
-    def needs_fixing(self, edition_title: str) -> bool:
+    def needs_fixing(self, edition_title: str | None) -> bool:
         if edition_title is None:
             return False  # no title given
 
@@ -32,6 +32,8 @@ class CommaTheBotJob(AbstractBotJob):
 
     def fix_title(self, edition_title: str) -> str:
         match = self.pattern.search(edition_title)
+        if match is None:
+            return edition_title
 
         return f"{match.group(2)} {match.group(1)}"
 

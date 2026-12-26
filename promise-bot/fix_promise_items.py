@@ -43,6 +43,9 @@ class FixPromiseItems:
         self.dry_run = dry_run
 
     def run(self):
+        if self.ol is None:
+            raise ValueError("an OpenLibrary client is required")
+
         with open(self.in_file) as f:
             if self.start_line:
                 for _ in range(1, self.start_line):

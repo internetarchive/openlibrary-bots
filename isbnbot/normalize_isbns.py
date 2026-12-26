@@ -85,7 +85,7 @@ def dedupe(input_list: list) -> list:
     return output
 
 
-def chop(string: str, length: int) -> tuple[str]:
+def chop(string: str, length: int) -> tuple[str, ...]:
     return tuple(string[i : i + length] for i in range(0, len(string), length))
 
 
