@@ -30,10 +30,27 @@ python onixparser.py
 python onixparser.py <custom-file>.xml
 ```
 
+### Reading large files
+
+Use the iterator to process one product at a time. Consume it to the end to
+detect malformed XML later in the file. Each product has its own XML tree,
+so a missing field stays empty even if another product supplies it.
+The existing `OnixFeedParser(filename).products` list still loads the whole
+document.
+
+```python
+from onixparser import OnixFeedParser
+
+for product in OnixFeedParser.iter_products("catalog.xml"):
+    print(product.get_json)
+```
+
+Run the offline streaming tests from this directory with
+`python -m unittest onixparser.TestProductStream`.
+
 ## Next Steps on ONIX Bot
 1. Start with referencing the `old-onix-bot` directory present which has the earlier code from ONIX Bot.
 
 ## Issues for ONIX Bot
 1. Use ONIX Reference Code List to parse and obtain Language Codes - [#19](https://github.com/internetarchive/openlibrary-bots/issues/19)
 2. Add functionalities to ONIX Bot - [#12](https://github.com/internetarchive/openlibrary-bots/issues/12)
-3. Using iterparse to avoid running out of memory errors - [#17](https://github.com/internetarchive/openlibrary-bots/issues/17)
