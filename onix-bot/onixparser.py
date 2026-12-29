@@ -17,6 +17,7 @@ Usage:
 
 import io
 import json
+import os
 import string
 import sys
 import tempfile
@@ -29,6 +30,28 @@ from lxml import etree
 from olclient.openlibrary import OpenLibrary
 
 ol = OpenLibrary()
+
+
+def load_language_codes():
+    ns = {"xs": "http://www.w3.org/2001/XMLSchema"}
+    path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "onix-data",
+        "ONIX_BookProduct_CodeLists.xsd",
+    )
+    tree = etree.parse(path)
+    return {
+        entry.get("value"): entry.findtext(
+            "xs:annotation/xs:documentation", namespaces=ns
+        )
+        for entry in tree.xpath(
+            "//xs:simpleType[@name='List74']/xs:restriction/xs:enumeration",
+            namespaces=ns,
+        )
+    }
+
+
+LANGUAGE_CODES = load_language_codes()
 
 
 class TestOnixParser(unittest.TestCase):
@@ -75,7 +98,7 @@ class TestOnixParser(unittest.TestCase):
 
     def test_languages(self):
         languages = self.op.products[0].languages
-        expected_languages = "eng"
+        expected_languages = "English"
 
         self.assertTrue(expected_languages == languages)
 
@@ -119,7 +142,7 @@ class TestOnixParser(unittest.TestCase):
                 "identifiers": {"isbn10": "0199223955", "isbn13": "9780199223954"},
                 "authors": "",
                 "publishers": "Oxford University Press",
-                "languages": "eng",
+                "languages": "English",
             }
         )
 
@@ -135,7 +158,7 @@ class TestOnixProductBot(unittest.TestCase):
             "identifiers": {"isbn10": "0199223955", "isbn13": "9780199223954"},
             "authors": "",
             "publishers": "Oxford University Press",
-            "languages": "eng",
+            "languages": "English",
         }
     )
 
@@ -241,7 +264,7 @@ class OnixProductParser:
             None
 
         Returns:
-            Language as string or empty string
+            Language name from ONIX Code List 74, raw code if unknown, or empty string
 
         Usage:
             >>> from onixparser import OnixFeedParser
@@ -249,12 +272,11 @@ class OnixProductParser:
             >>> p = op.products[0]
             >>> p.languages
         """
-        languages = self.product.xpath("//Language")
-
-        if languages:
-            languages = languages[0].xpath("//LanguageCode")
-
-        return languages[0].text if languages else ""
+        language_codes = self.product.xpath(".//Language/LanguageCode")
+        if language_codes and language_codes[0].text:
+            code = language_codes[0].text
+            return LANGUAGE_CODES.get(code, code)
+        return ""
 
     @property
     def identifiers(self):
