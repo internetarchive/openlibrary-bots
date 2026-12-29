@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: 3.x
       - run: pip install --upgrade pip setuptools wheel
-      - run: pip install mypy pytest
+      - run: pip install mypy pytest lxml onixcheck
       - run: pip install -r requirements.txt -r BWBCoverBot/requirements.txt -r twitter-borrowbot/requirements.txt
       - run: pip install --editable .  # https://docs.pytest.org/en/stable/goodpractices.html
       - run: pip list --outdated
